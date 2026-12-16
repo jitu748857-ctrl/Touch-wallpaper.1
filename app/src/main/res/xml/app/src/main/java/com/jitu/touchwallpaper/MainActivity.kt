@@ -1,5 +1,6 @@
 package com.jitu.touchwallpaper
 
+import android.app.Activity
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
@@ -16,21 +17,13 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
     private var bitmap: Bitmap? = null
     private val points = mutableListOf<FloatArray>()
     private lateinit var preview: PreviewView
-
-    private val pickImage = registerForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) loadImage(uri)
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,16 +37,23 @@ class MainActivity : AppCompatActivity() {
         val row = LinearLayout(this)
         row.gravity = Gravity.CENTER
 
-        val pick = Button(this).apply { text = "Photo" }
-        val undo = Button(this).apply { text = "Undo" }
-        val save = Button(this).apply { text = "Set wallpaper" }
+        val pick = Button(this)
+        pick.text = "Photo"
+        val undo = Button(this)
+        undo.text = "Undo"
+        val save = Button(this)
+        save.text = "Set wallpaper"
         row.addView(pick)
         row.addView(undo)
         row.addView(save)
         root.addView(row)
         setContentView(root)
 
-        pick.setOnClickListener { pickImage.launch("image/*") }
+        pick.setOnClickListener {
+            val i = Intent(Intent.ACTION_GET_CONTENT)
+            i.type = "image/*"
+            startActivityForResult(i, 1)
+        }
         undo.setOnClickListener {
             if (points.isNotEmpty()) points.removeAt(points.size - 1)
             preview.invalidate()
@@ -61,9 +61,19 @@ class MainActivity : AppCompatActivity() {
         save.setOnClickListener { saveAndApply() }
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1 && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) loadImage(uri)
+        }
+    }
+
     private fun loadImage(uri: Uri) {
         val input = contentResolver.openInputStream(uri) ?: return
-        val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+        val opts = BitmapFactory.Options()
+        opts.inSampleSize = 2
         val bmp = BitmapFactory.decodeStream(input, null, opts)
         input.close()
         if (bmp == null) return
